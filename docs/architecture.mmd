@@ -1,0 +1,31 @@
+flowchart TB
+  U[Customer browser] --> DNS[Route 53 - optional DNS alias]
+  DNS --> ALB[Internet-facing ALB - public subnets]
+  subgraph VPC[AWS VPC 10.0.0.0/16]
+    IGW[Internet Gateway]
+    subgraph PUB[Public subnets - AZ A and AZ B]
+      ALB
+      NAT[NAT Gateway - single AZ for lab]
+    end
+    subgraph APP[Private application subnets - AZ A and AZ B]
+      EKS[EKS control plane - private endpoint enabled]
+      NODES[Managed node group - EC2 workers]
+      FRONT[React / Nginx pods]
+      API[FastAPI pods]
+      EKS --- NODES
+      NODES --- FRONT
+      NODES --- API
+    end
+    subgraph DATA[Isolated private database subnets - AZ A and AZ B]
+      RDS[(Amazon RDS PostgreSQL - not publicly accessible)]
+    end
+    ALB -->|Target type IP / Ingress| FRONT
+    ALB -->|Path routing if configured| API
+    API -->|TCP 5432| RDS
+    APP -->|Outbound only| NAT
+    NAT --> IGW
+  end
+  ECR[Amazon ECR] -. image pulls .-> NODES
+  S3[Private S3 bucket] -. future product images .-> API
+  GIT[GitLab CI/CD or local deploy script] --> ECR
+  GIT -->|Helm via EKS API| EKS

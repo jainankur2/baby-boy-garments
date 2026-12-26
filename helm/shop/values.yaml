@@ -1,0 +1,9 @@
+frontendImage: "REPLACE_FRONTEND_IMAGE"
+backendImage: "REPLACE_BACKEND_IMAGE"
+replicas: 1
+database:
+  url: "REPLACE_DATABASE_URL"
+ingress:
+  enabled: true
+  certificateArn: ""
+  host: ""

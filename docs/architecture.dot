@@ -1,0 +1,46 @@
+digraph AWS {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.35", ranksep="0.55", fontname="Arial", label="Baby Garments E-commerce — AWS EKS Three-Tier Architecture", labelloc=t, fontsize=20];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=10, color="#64748b", fillcolor="#f8fafc", margin="0.12,0.08"];
+  edge [fontname="Arial", fontsize=9, color="#475569", arrowsize=0.75];
+  users [label="Customer Browser", fillcolor="#e0f2fe"];
+  route53 [label="Route 53\nOptional DNS alias", fillcolor="#fef3c7"];
+  alb [label="Internet-facing ALB\nPublic subnets · AZ-A + AZ-B", fillcolor="#ffedd5"];
+  users -> route53 -> alb;
+  subgraph cluster_vpc {
+    label="VPC 10.0.0.0/16"; color="#0f766e"; style="rounded"; penwidth=2;
+    subgraph cluster_public {
+      label="Public subnets"; color="#f59e0b"; style="rounded,filled"; fillcolor="#fffbeb";
+      pub1 [label="Public AZ-A\n10.0.1.0/24"];
+      pub2 [label="Public AZ-B\n10.0.2.0/24"];
+      nat [label="NAT Gateway\nSingle AZ (lab) ", fillcolor="#ffedd5"];
+      alb -> pub1 [style=dashed, arrowhead=none]; alb -> pub2 [style=dashed, arrowhead=none];
+      nat -> pub1 [style=dashed, arrowhead=none];
+    }
+    subgraph cluster_app {
+      label="Private application subnets"; color="#3b82f6"; style="rounded,filled"; fillcolor="#eff6ff";
+      app1 [label="Private App AZ-A\n10.0.11.0/24"];
+      app2 [label="Private App AZ-B\n10.0.12.0/24"];
+      eks [label="Amazon EKS Control Plane\nPrivate API enabled", fillcolor="#dbeafe"];
+      nodes [label="Managed Node Group\n2 × EC2 t3.medium · no public IP", fillcolor="#dbeafe"];
+      pods [label="Kubernetes namespace: shop\nReact/Nginx + FastAPI pods", fillcolor="#dcfce7"];
+      eks -> nodes -> pods;
+      app1 -> nodes [style=dashed, arrowhead=none]; app2 -> nodes [style=dashed, arrowhead=none];
+    }
+    subgraph cluster_db {
+      label="Isolated private DB subnets"; color="#8b5cf6"; style="rounded,filled"; fillcolor="#f5f3ff";
+      db1 [label="DB AZ-A\n10.0.21.0/24"];
+      db2 [label="DB AZ-B\n10.0.22.0/24"];
+      rds [label="Amazon RDS PostgreSQL\nPrivate · not publicly accessible", fillcolor="#ede9fe"];
+      db1 -> rds [style=dashed, arrowhead=none]; db2 -> rds [style=dashed, arrowhead=none];
+    }
+    alb -> pods [label="Ingress / IP targets"];
+    pods -> rds [label="TCP 5432"];
+    nodes -> nat [label="Outbound only", style=dashed];
+  }
+  ecr [label="Amazon ECR\nFrontend + Backend images", fillcolor="#f1f5f9"];
+  s3 [label="Private S3 bucket\nProduct images (future app integration)", fillcolor="#f1f5f9"];
+  ci [label="GitLab CI / local deploy script", fillcolor="#f1f5f9"];
+  ci -> ecr [label="Build + push"];
+  ecr -> nodes [label="Image pulls", style=dashed];
+  pods -> s3 [label="Future image storage", style=dashed];
+}
